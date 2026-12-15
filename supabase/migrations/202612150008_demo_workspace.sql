@@ -2,6 +2,9 @@ create or replace function public.seed_demo_workspace(p_org uuid)
 returns void language plpgsql security definer set search_path = public as $$
 declare v_supplier uuid; v_property uuid; v_request uuid; v_product record; i integer;
 begin
+  if p_org is null or not public.is_org_member(p_org, array['owner','admin']::public.member_role[]) then
+    raise exception 'not authorized';
+  end if;
   if exists (select 1 from public.properties where organization_id = p_org) then return; end if;
   insert into public.suppliers (organization_id, name, contact_name, email, phone, lead_time_days, on_time_rate, rating) values
     (p_org, 'Peach State Supply Co.', 'Demo Supplier', 'orders@example.invalid', '', 2, .96, 4.8),

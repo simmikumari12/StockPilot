@@ -49,7 +49,26 @@ begin
 end $$;
 create trigger protect_owner_membership before update or delete on public.organization_members for each row execute function public.protect_owner_membership();
 
-create policy properties_select on public.properties for select to authenticated using (public.is_org_member(organization_id) and (public.is_org_member(organization_id, array['owner','admin','operations_manager','viewer']::public.member_role[]) or exists (select 1 from public.property_assignments a where a.property_id = properties.id and a.user_id = auth.uid()));
+create policy properties_select
+on public.properties
+for select
+to authenticated
+using (
+  public.is_org_member(organization_id)
+  and (
+    public.is_org_member(
+      organization_id,
+      array['owner','admin','operations_manager','viewer']
+      ::public.member_role[]
+    )
+    or exists (
+      select 1
+      from public.property_assignments a
+      where a.property_id = properties.id
+      and a.user_id = auth.uid()
+    )
+  )
+);
 create policy properties_write on public.properties for all to authenticated using (public.is_org_member(organization_id, array['owner','admin']::public.member_role[])) with check (public.is_org_member(organization_id, array['owner','admin']::public.member_role[]));
 create policy assignments_select on public.property_assignments for select to authenticated using (public.is_org_member(organization_id));
 create policy assignments_manage on public.property_assignments for all to authenticated using (public.is_org_member(organization_id, array['owner','admin']::public.member_role[])) with check (public.is_org_member(organization_id, array['owner','admin']::public.member_role[]));
@@ -58,7 +77,26 @@ create policy org_data_select on public.product_categories for select to authent
 create policy org_data_manage on public.product_categories for all to authenticated using (public.is_org_member(organization_id, array['owner','admin','operations_manager']::public.member_role[])) with check (public.is_org_member(organization_id, array['owner','admin','operations_manager']::public.member_role[]));
 create policy products_select on public.products for select to authenticated using (public.is_org_member(organization_id));
 create policy products_manage on public.products for all to authenticated using (public.is_org_member(organization_id, array['owner','admin','operations_manager']::public.member_role[])) with check (public.is_org_member(organization_id, array['owner','admin','operations_manager']::public.member_role[]));
-create policy inventory_select on public.inventory for select to authenticated using (public.is_org_member(organization_id) and (public.is_org_member(organization_id, array['owner','admin','operations_manager','viewer']::public.member_role[]) or exists (select 1 from public.property_assignments a where a.property_id = inventory.property_id and a.user_id = auth.uid()));
+create policy inventory_select
+on public.inventory
+for select
+to authenticated
+using (
+  public.is_org_member(organization_id)
+  and (
+    public.is_org_member(
+      organization_id,
+      array['owner','admin','operations_manager','viewer']
+      ::public.member_role[]
+    )
+    or exists (
+      select 1
+      from public.property_assignments a
+      where a.property_id = inventory.property_id
+      and a.user_id = auth.uid()
+    )
+  )
+);
 create policy inventory_write on public.inventory for all to authenticated using (public.is_org_member(organization_id, array['owner','admin','operations_manager']::public.member_role[])) with check (public.is_org_member(organization_id, array['owner','admin','operations_manager']::public.member_role[]));
 create policy transactions_select on public.inventory_transactions for select to authenticated using (public.is_org_member(organization_id, array['owner','admin','operations_manager','viewer']::public.member_role[]));
 create policy reports_select on public.stock_reports for select to authenticated using (public.is_org_member(organization_id) and (public.is_org_member(organization_id, array['owner','admin','operations_manager','viewer']::public.member_role[]) or submitted_by = auth.uid()));

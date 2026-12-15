@@ -1,6 +1,6 @@
 create or replace function public.validate_qr_token(p_token text)
 returns table (property_id uuid, organization_id uuid) language sql security definer set search_path = public as $$
-  select property_id, organization_id from public.property_qr_tokens where token_hash = encode(digest(p_token, 'sha256'), 'hex') and revoked_at is null and (expires_at is null or expires_at > now());
+  select property_id, organization_id from public.property_qr_tokens where token_hash = encode(pg_catalog.sha256(pg_catalog.convert_to(p_token, 'UTF8')), 'hex') and revoked_at is null and (expires_at is null or expires_at > now());
 $$;
 revoke all on function public.validate_qr_token(text) from public;
 grant execute on function public.validate_qr_token(text) to anon, authenticated;
@@ -24,7 +24,7 @@ begin
       if v_existing.id is not null then update public.inventory set quantity = v_qty, last_updated = now() where id = v_existing.id; v_applied := v_applied + 1; insert into public.inventory_transactions (organization_id, inventory_id, property_id, product_id, previous_quantity, new_quantity, quantity_delta, reason, source_report_id) values (v_target.organization_id, v_existing.id, v_existing.property_id, v_existing.product_id, v_existing.quantity, v_qty, v_qty-v_existing.quantity, 'staff stock report', v_report_id); end if;
     end if;
   end loop;
-  update public.property_qr_tokens set last_used_at = now() where token_hash = encode(digest(p_token, 'sha256'), 'hex');
+  update public.property_qr_tokens set last_used_at = now() where token_hash = encode(pg_catalog.sha256(pg_catalog.convert_to(p_token, 'UTF8')), 'hex');
   insert into public.activity_logs (organization_id, actor_id, type, message, property_id, metadata) values (v_target.organization_id, auth.uid(), 'report', 'Stock report submitted from property QR code', v_target.property_id, jsonb_build_object('report_id',v_report_id));
   return jsonb_build_object('report_id',v_report_id,'inventory_updates',v_applied);
 end $$;

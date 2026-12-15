@@ -13,6 +13,10 @@ import { buildResponse, SUGGESTED_PROMPTS } from '@/lib/services/assistant'
 import { downloadFile, toCsv } from '@/lib/utils/csv'
 import { formatCurrency, formatDateTime } from '@/lib/utils/format'
 import { toast } from 'sonner'
+import type { Product } from '@/types'
+import { AccountSecurity } from '@/components/settings/account-security'
+
+const MISSING_PRODUCT: Product = { id: '', name: 'Unknown product', sku: '—', category: 'Maintenance', group: 'Maintenance', unit: 'unit', unitPlural: 'units', unitCost: 0, supplierId: '', aliases: [] }
 
 const PAGE_DESCRIPTIONS: Record<string, string> = {
   assistant: 'Ask questions about stock, risk, and replenishment across the portfolio.',
@@ -45,7 +49,7 @@ function Workspace() {
   const [question, ask] = useState(q || SUGGESTED_PROMPTS[0])
   const p = s.properties.find((v) => v.id === id)
   const place = (key?: string) => s.properties.find((v) => v.id === key)?.name || key
-  const prod = (key: string) => s.products.find((v) => v.id === key)!
+  const prod = (key: string) => s.products.find((v) => v.id === key) ?? { ...MISSING_PRODUCT, id: key }
   const matches = (...a: unknown[]) => a.join(' ').toLowerCase().includes(q.trim().toLowerCase())
   const date = (t: string) => formatDateTime(t)
   const title = p?.name || titleForPath(path)?.label || 'Page unavailable'
@@ -290,6 +294,7 @@ function Workspace() {
       </>
     )
   }
+  if(section==='settings' && s.authIdentity) return <>{header}<AccountSecurity /></>
   if (section === 'settings' || section === 'help')
     return (
       <>
@@ -301,7 +306,7 @@ function Workspace() {
             then follow the request through delivery under Restocking.
           </p>
           <p>
-            {process.env.NEXT_PUBLIC_SHARED_DEMO === '1'
+            {s.authIdentity ? 'Connected to Supabase' : process.env.NEXT_PUBLIC_SHARED_DEMO === '1'
               ? 'Shared demo · changes sync across devices.'
               : 'Local demo · reports only update this browser. Use the same tab to see changes.'}
           </p>
@@ -321,6 +326,7 @@ function Workspace() {
             </div>
           )}
         </section>
+        {section === 'settings' && <AccountSecurity />}
       </>
     )
   const records =

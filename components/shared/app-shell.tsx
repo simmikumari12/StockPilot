@@ -17,6 +17,7 @@ import { SidebarContent } from './sidebar'
 import { CommandPalette } from './command-palette'
 import { titleForPath } from './nav-config'
 import { DemoBadge } from './primitives'
+import { isCloudMode } from '@/lib/supabase/config'
 
 function Notifications() {
   const activity = useAppStore((s) => s.activity)
@@ -88,7 +89,7 @@ function InitializationError({ onRetry }: { onRetry: () => void }) {
       </div>
       <h1 className="text-base font-semibold">Workspace unavailable</h1>
       <p className="max-w-md text-sm text-muted-foreground">
-        StockPilot could not initialize the local demo workspace. Your existing data was preserved where possible.
+        StockPilot could not load this workspace. Your existing data was preserved where possible.
       </p>
       <Button type="button" onClick={onRetry}>
         Try again
@@ -101,6 +102,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname()
   const ready = useReady()
   const bootError = useAppStore((s) => s.bootError)
+  const orgName = useAppStore((s) => s.settings.orgName)
   const retryInit = useAppStore((s) => s.retryInit)
   const [collapsed, setCollapsed] = useState(false)
   const [mobileOpen, setMobileOpen] = useState(false)
@@ -145,13 +147,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <Menu className="size-4" />
           </Button>
           <div className="flex min-w-0 items-center gap-2 text-sm">
-            <span className="hidden text-muted-foreground sm:inline">Haven Property Group</span>
+            <span className="hidden text-muted-foreground sm:inline">{orgName}</span>
             <span className="hidden text-subtle sm:inline" aria-hidden="true">
               /
             </span>
             <span className="truncate font-medium text-foreground">{current?.label ?? 'StockPilot'}</span>
           </div>
-          <DemoBadge className="ml-2 hidden xl:inline-flex" />
+          {!isCloudMode() && <DemoBadge className="ml-2 hidden xl:inline-flex" />}
           <div className="ml-auto flex items-center gap-1">
             <button
               type="button"

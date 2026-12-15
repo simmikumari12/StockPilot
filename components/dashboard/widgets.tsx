@@ -60,7 +60,7 @@ export function PortfolioHealth() {
       <div className="flex flex-col gap-4 p-5">
         <div className="flex h-2 gap-0.5 overflow-hidden rounded-full" role="img" aria-label={segs.map((s) => `${s.value} ${s.label}`).join(', ')}>
           {segs.map((s) => (
-            <div key={s.label} className={cn('h-full transition-all duration-500', s.color)} style={{ width: `${(s.value / total) * 100}%` }} />
+            <div key={s.label} className={cn('h-full transition-all duration-500', s.color)} style={{ width: total ? `${(s.value / total) * 100}%` : '0%' }} />
           ))}
         </div>
         <ul className="flex flex-col gap-2.5">

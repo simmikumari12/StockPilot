@@ -113,8 +113,8 @@ export default function Report() {
                   aria-label="Product"
                   value={v.productId || ''}
                   onChange={(e) => {
-                    const a = s.products.find((b) => b.id === e.target.value)!
-                    update(i, { productId: a.id, name: a.name, unit: a.unitPlural })
+                    const a = s.products.find((b) => b.id === e.target.value)
+                    if (a) update(i, { productId: a.id, name: a.name, unit: a.unitPlural })
                   }}
                 >
                   <option value="" disabled>
