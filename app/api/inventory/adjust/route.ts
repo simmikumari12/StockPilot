@@ -1,0 +1,5 @@
+import { NextResponse } from 'next/server'
+import { z } from 'zod'
+import { createServerSupabaseClient } from '@/lib/supabase/server'
+const schema = z.object({ inventoryId: z.string().uuid(), newQuantity: z.number().int().min(0), reason: z.string().trim().min(1).max(300) })
+export async function POST(request: Request) { try { const body = schema.parse(await request.json()); const key = request.headers.get('idempotency-key') ?? crypto.randomUUID(); const supabase = await createServerSupabaseClient(); const { data: { user } } = await supabase.auth.getUser(); if (!user) return NextResponse.json({ error: 'Authentication required' }, { status: 401 }); const { data, error } = await (supabase.rpc as unknown as (name:string,args:Record<string,unknown>)=>Promise<{data:unknown;error:Error|null}> )('adjust_inventory', { p_inventory_id: body.inventoryId, p_new_quantity: body.newQuantity, p_reason: body.reason, p_idempotency_key: key }); if (error) return NextResponse.json({ error: 'Inventory adjustment failed' }, { status: 400 }); return NextResponse.json(data) } catch { return NextResponse.json({ error: 'Invalid inventory adjustment' }, { status: 400 }) } }

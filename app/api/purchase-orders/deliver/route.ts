@@ -1,0 +1,5 @@
+import { NextResponse } from 'next/server'
+import { z } from 'zod'
+import { createServerSupabaseClient } from '@/lib/supabase/server'
+const schema = z.object({ purchaseOrderId: z.string().uuid() })
+export async function POST(request: Request) { try { const body = schema.parse(await request.json()); const key = request.headers.get('idempotency-key') ?? crypto.randomUUID(); const supabase = await createServerSupabaseClient(); const { data: { user } } = await supabase.auth.getUser(); if (!user) return NextResponse.json({ error: 'Authentication required' }, { status: 401 }); const { data, error } = await (supabase.rpc as unknown as (name:string,args:Record<string,unknown>)=>Promise<{data:unknown;error:Error|null}> )('deliver_purchase_order', { p_purchase_order_id: body.purchaseOrderId, p_idempotency_key: key }); if (error) return NextResponse.json({ error: 'Delivery could not be recorded' }, { status: 400 }); return NextResponse.json(data) } catch { return NextResponse.json({ error: 'Invalid delivery request' }, { status: 400 }) } }

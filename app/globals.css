@@ -1,0 +1,231 @@
+@import 'tailwindcss';
+@import 'tw-animate-css';
+@import 'shadcn/tailwind.css';
+
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+  --font-sans: ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-mono: ui-monospace, 'Geist Mono', ui-monospace, monospace;
+
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-subtle: var(--subtle);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-critical: var(--critical);
+  --color-info: var(--info);
+  --color-success-soft: var(--success-soft);
+  --color-warning-soft: var(--warning-soft);
+  --color-critical-soft: var(--critical-soft);
+  --color-info-soft: var(--info-soft);
+
+  --color-forest: var(--forest);
+  --color-forest-raised: var(--forest-raised);
+  --color-forest-foreground: var(--forest-foreground);
+  --color-forest-muted: var(--forest-muted);
+
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 2px);
+  --radius-2xl: calc(var(--radius) + 4px);
+}
+
+:root {
+  --radius: 0.625rem;
+
+  --background: #f7f8f8;
+  --foreground: #111827;
+  --card: #ffffff;
+  --card-foreground: #111827;
+  --popover: #ffffff;
+  --popover-foreground: #111827;
+  --primary: #087f5b;
+  --primary-foreground: #ffffff;
+  --secondary: #f1f3f2;
+  --secondary-foreground: #111827;
+  --muted: #f1f3f2;
+  --muted-foreground: #68727d;
+  --subtle: #929ba5;
+  --accent: #e9f7f0;
+  --accent-foreground: #064e3b;
+  --destructive: #d64545;
+  --border: #e5e9e7;
+  --input: #e5e9e7;
+  --ring: #087f5b;
+
+  --success: #16835d;
+  --warning: #b97512;
+  --critical: #d64545;
+  --info: #3973d6;
+  --success-soft: #e9f7f0;
+  --warning-soft: #fdf3e2;
+  --critical-soft: #fcecec;
+  --info-soft: #eaf1fc;
+
+  --forest: #0b3b2e;
+  --forest-raised: #124a3a;
+  --forest-foreground: #eaf5ef;
+  --forest-muted: #9cc3b2;
+
+  --chart-1: #087f5b;
+  --chart-2: #9aa5ae;
+  --chart-3: #d99023;
+  --chart-4: #d64545;
+  --chart-5: #3973d6;
+
+  --sidebar: #fbfcfc;
+  --sidebar-foreground: #111827;
+  --sidebar-primary: #087f5b;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #eef1f0;
+  --sidebar-accent-foreground: #111827;
+  --sidebar-border: #e5e9e7;
+  --sidebar-ring: #087f5b;
+}
+
+.dark {
+  --background: #0b0e0d;
+  --foreground: #e7ecea;
+  --card: #121615;
+  --card-foreground: #e7ecea;
+  --popover: #151a18;
+  --popover-foreground: #e7ecea;
+  --primary: #1fa274;
+  --primary-foreground: #04140e;
+  --secondary: #1a201e;
+  --secondary-foreground: #e7ecea;
+  --muted: #1a201e;
+  --muted-foreground: #9aa4ac;
+  --subtle: #6f7a83;
+  --accent: #12291f;
+  --accent-foreground: #8fdcb8;
+  --destructive: #e05a5a;
+  --border: #232a28;
+  --input: #2a322f;
+  --ring: #1fa274;
+
+  --success: #34b27f;
+  --warning: #e3a33f;
+  --critical: #e86464;
+  --info: #6497ee;
+  --success-soft: #11261d;
+  --warning-soft: #2a2010;
+  --critical-soft: #2c1515;
+  --info-soft: #121e33;
+
+  --forest: #0d2a21;
+  --forest-raised: #13372b;
+  --forest-foreground: #e3f2ea;
+  --forest-muted: #8ab8a3;
+
+  --chart-1: #2fbf8a;
+  --chart-2: #6b767e;
+  --chart-3: #e3a33f;
+  --chart-4: #e86464;
+  --chart-5: #6497ee;
+
+  --sidebar: #0e1211;
+  --sidebar-foreground: #e7ecea;
+  --sidebar-primary: #1fa274;
+  --sidebar-primary-foreground: #04140e;
+  --sidebar-accent: #1a201e;
+  --sidebar-accent-foreground: #e7ecea;
+  --sidebar-border: #1f2624;
+  --sidebar-ring: #1fa274;
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    @apply bg-background text-foreground font-sans;
+    font-feature-settings: 'cv11', 'ss01';
+    overflow-x: hidden;
+  }
+  h1,
+  h2,
+  h3 {
+    letter-spacing: -0.015em;
+  }
+}
+
+@utility tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+@utility shadow-soft {
+  box-shadow:
+    0 1px 2px rgb(17 24 39 / 0.04),
+    0 1px 1px rgb(17 24 39 / 0.02);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+@media print {
+  body * {
+    visibility: hidden;
+  }
+  .print-area,
+  .print-area * {
+    visibility: visible;
+  }
+  .print-area {
+    position: fixed;
+    inset: 0;
+    display: flex !important;
+    align-items: center;
+    justify-content: center;
+  }
+}
+@layer components {
+ .panel { @apply min-w-0 rounded-xl border bg-card p-5 shadow-sm space-y-4 text-sm; }
+ .controls { @apply flex items-center gap-3 flex-wrap; }
+ .field { @apply min-w-0 max-w-full rounded-lg border bg-card px-3 py-2 text-sm; }
+ .record { @apply flex flex-wrap items-center justify-between gap-3 border-b py-3 last:border-0; }
+ .caption { @apply text-xs text-muted-foreground leading-5; }
+ .action { @apply text-primary font-medium hover:underline cursor-pointer; }
+ .headline { @apply text-2xl font-semibold tracking-tight; }
+}
