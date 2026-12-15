@@ -157,18 +157,10 @@ function PropertiesView() {
       {list.length === 0 ? (
         <EmptyState
           icon={Building2}
-          title="No properties match"
-          description="Try a different search or clear the health filter."
+          title={m.healths.length ? 'No properties match' : 'No properties yet'}
+          description={m.healths.length ? 'Try a different search or clear the health filter.' : 'Add your first property to begin tracking its inventory.'}
           action={
-            <Button
-              variant="outline"
-              onClick={() => {
-                setQ('')
-                setFilter('all')
-              }}
-            >
-              Clear filters
-            </Button>
+            m.healths.length ? <Button variant="outline" onClick={() => { setQ(''); setFilter('all') }}>Clear filters</Button> : <Button onClick={() => setAdding(true)}>Add property</Button>
           }
         />
       ) : (

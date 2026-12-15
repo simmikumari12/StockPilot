@@ -2,7 +2,7 @@
 
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { ChevronsUpDown, PanelLeftClose, PanelLeftOpen, Check } from 'lucide-react'
+import { ChevronsUpDown, PanelLeftClose, PanelLeftOpen, Check, LogOut, UserRound } from 'lucide-react'
 import { useAppStore } from '@/store/app-store'
 import { cn } from '@/lib/utils'
 import { Logo } from './logo'
@@ -10,8 +10,9 @@ import { FOOTER_NAV, NAV_SECTIONS, type NavItem } from './nav-config'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { toast } from 'sonner'
-import { createClient } from '@/lib/supabase/client'
 import { isCloudMode } from '@/lib/supabase/config'
+import { loadCloudWorkspace } from '@/lib/repositories/workspace'
+import { signOutCurrentUser } from '@/lib/auth/logout'
 
 function NavLink({ item, collapsed, onNavigate }: { item: NavItem; collapsed: boolean; onNavigate?: () => void }) {
   const pathname = usePathname()
@@ -56,6 +57,15 @@ function NavLink({ item, collapsed, onNavigate }: { item: NavItem; collapsed: bo
 
 export function SidebarContent({ collapsed = false, onToggle, onNavigate }: { collapsed?: boolean; onToggle?: () => void; onNavigate?: () => void }) {
   const orgName = useAppStore((s) => s.settings.orgName)
+  const identity = useAppStore((s) => s.authIdentity)
+  const initials = (identity?.fullName ?? 'StockPilot').split(/\s+/).map((part) => part[0]).join('').slice(0, 2).toUpperCase()
+  const switchWorkspace = async (organizationId: string) => {
+    try {
+      const workspace = await loadCloudWorkspace(organizationId)
+      useAppStore.getState().hydrateCloud(workspace.data, workspace.settings, workspace.identity)
+      toast.success(`Switched to ${workspace.settings.orgName}`)
+    } catch { toast.error('Could not switch workspace. Please try again.') }
+  }
   return (
     <div className="flex h-full flex-col gap-4 py-3">
       <div className={cn('flex items-center justify-between px-3', collapsed && 'justify-center px-0')}>
@@ -78,30 +88,22 @@ export function SidebarContent({ collapsed = false, onToggle, onNavigate }: { co
             )}
             aria-label="Switch workspace"
           >
-            <span className="flex size-6 shrink-0 items-center justify-center rounded-md bg-forest text-[10px] font-semibold text-forest-foreground">HP</span>
+            <span className="flex size-6 shrink-0 items-center justify-center rounded-md bg-forest text-[10px] font-semibold text-forest-foreground">{orgName.slice(0, 2).toUpperCase()}</span>
             {!collapsed && (
               <>
                 <span className="flex min-w-0 flex-1 flex-col">
                   <span className="truncate text-xs font-medium text-foreground">{orgName}</span>
-                  <span className="text-[11px] text-muted-foreground">Business · 50 properties</span>
+                  <span className="text-[11px] text-muted-foreground">{identity?.memberships.length ?? 0} workspace{identity?.memberships.length === 1 ? '' : 's'}</span>
                 </span>
                 <ChevronsUpDown className="size-3.5 text-subtle" />
               </>
             )}
           </DropdownMenuTrigger>
           <DropdownMenuContent align="start" className="w-56">
-            <DropdownMenuItem>
-              <span className="flex size-5 items-center justify-center rounded bg-forest text-[9px] font-semibold text-forest-foreground">HP</span>
-              {orgName}
-              <Check className="ml-auto size-4 text-primary" />
-            </DropdownMenuItem>
-            <DropdownMenuItem onClick={() => toast.info('Demo workspace', { description: 'Additional workspaces are simulated in this preview.' })}>
-              <span className="flex size-5 items-center justify-center rounded bg-muted text-[9px] font-semibold">PS</span>
-              Peachtree Stays (demo)
-            </DropdownMenuItem>
+            {(identity?.memberships ?? []).map((membership) => <DropdownMenuItem key={membership.organizationId} disabled={membership.organizationId === identity?.organizationId} onClick={() => void switchWorkspace(membership.organizationId)}><span className="flex size-5 items-center justify-center rounded bg-forest text-[9px] font-semibold text-forest-foreground">{membership.organizationName.slice(0, 2).toUpperCase()}</span>{membership.organizationName}{membership.organizationId === identity?.organizationId && <Check className="ml-auto size-4 text-primary" />}</DropdownMenuItem>)}
+            {!isCloudMode() && <DropdownMenuItem onClick={() => toast.info('Demo workspace', { description: 'Additional workspaces are simulated in this preview.' })}>Local demo workspace</DropdownMenuItem>}
             <DropdownMenuSeparator />
-            <DropdownMenuItem onClick={() => toast.info('Create workspace', { description: 'Create another organization from onboarding.' })}>Create workspace</DropdownMenuItem>
-            {isCloudMode() && <DropdownMenuItem onClick={async () => { await createClient().auth.signOut(); useAppStore.persist.clearStorage(); window.location.assign('/login') }}>Sign out</DropdownMenuItem>}
+            <DropdownMenuItem onClick={() => window.location.assign('/onboarding')}>Create workspace</DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
       </div>
@@ -126,15 +128,20 @@ export function SidebarContent({ collapsed = false, onToggle, onNavigate }: { co
             <PanelLeftOpen className="size-4" />
           </button>
         )}
-        <Link href="/settings" onClick={onNavigate} className={cn('mt-2 flex items-center gap-2.5 rounded-md p-1.5 hover:bg-sidebar-accent', collapsed && 'justify-center')}>
-          <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-primary text-[11px] font-semibold text-primary-foreground">SK</span>
-          {!collapsed && (
-            <span className="flex min-w-0 flex-col">
-              <span className="truncate text-xs font-medium text-foreground">Simmi Kumari</span>
-              <span className="truncate text-[11px] text-muted-foreground">Operations Manager</span>
-            </span>
-          )}
-        </Link>
+        <DropdownMenu>
+          <DropdownMenuTrigger className={cn('mt-2 flex w-full items-center gap-2.5 rounded-md p-1.5 text-left hover:bg-sidebar-accent', collapsed && 'justify-center')} aria-label="Open profile menu">
+            {identity?.avatarUrl ? <img src={identity.avatarUrl} alt="" className="size-7 shrink-0 rounded-full object-cover" /> : <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-primary text-[11px] font-semibold text-primary-foreground">{isCloudMode() ? initials : 'SK'}</span>}
+            {!collapsed && <span className="flex min-w-0 flex-1 flex-col"><span className="truncate text-xs font-medium text-foreground">{isCloudMode() ? identity?.fullName ?? 'Account' : 'Simmi Kumari'}</span><span className="truncate text-[11px] text-muted-foreground">{isCloudMode() ? identity?.role ?? 'Member' : 'Operations Manager'}</span></span>}
+            {!collapsed && <ChevronsUpDown className="size-3.5 text-subtle" />}
+          </DropdownMenuTrigger>
+          <DropdownMenuContent side="top" align="start" className="w-64">
+            <div className="border-b px-3 py-2.5"><p className="truncate text-sm font-medium">{isCloudMode() ? identity?.fullName ?? 'Account' : 'Simmi Kumari'}</p><p className="truncate text-xs text-muted-foreground">{isCloudMode() ? identity?.email ?? '' : 'Local demo account'}</p></div>
+            <DropdownMenuItem onClick={() => window.location.assign('/settings')}><UserRound className="size-4" />My Profile</DropdownMenuItem>
+            <DropdownMenuItem onClick={() => window.location.assign('/settings')}>Account Settings</DropdownMenuItem>
+            {isCloudMode() && (identity?.memberships.length ?? 0) > 1 && <DropdownMenuItem onClick={() => { const next = identity?.memberships.find((membership) => membership.organizationId !== identity.organizationId); if (next) void switchWorkspace(next.organizationId) }}>Switch Workspace</DropdownMenuItem>}
+            {isCloudMode() && <><DropdownMenuSeparator /><DropdownMenuItem className="text-critical focus:text-critical" onClick={() => void signOutCurrentUser().catch(() => toast.error('Could not sign out. Please try again.'))}><LogOut className="size-4" />Sign out</DropdownMenuItem></>}
+          </DropdownMenuContent>
+        </DropdownMenu>
       </div>
     </div>
   )

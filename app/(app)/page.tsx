@@ -19,6 +19,7 @@ import { format } from 'date-fns'
 
 export default function DashboardPage() {
   const anchor = useAppStore((s) => s.anchor)
+  const properties = useAppStore((s) => s.properties)
   const hour = new Date(anchor).getHours()
   const greeting = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening'
   return (
@@ -39,6 +40,14 @@ export default function DashboardPage() {
           </>
         }
       />
+      {!properties.length ? (
+        <section className="panel flex flex-col items-center gap-3 py-16 text-center">
+          <h2 className="text-lg font-semibold">Your workspace is ready</h2>
+          <p className="max-w-md text-sm text-muted-foreground">Add your first property to start tracking inventory and forecasting demand.</p>
+          <Button render={<Link href="/properties" />} nativeButton={false}>Add property</Button>
+        </section>
+      ) : (
+        <>
       <KpiStrip />
       <div className="grid gap-6 xl:grid-cols-3">
         <div className="xl:col-span-2">
@@ -57,6 +66,8 @@ export default function DashboardPage() {
         <DepletingSoon />
         <RecentActivity />
       </div>
+        </>
+      )}
     </>
   )
 }

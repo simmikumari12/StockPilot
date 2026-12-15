@@ -1,0 +1,9 @@
+{
+  "private": true,
+  "scripts": {
+    "test": "cd ../.. && node tests/postgres/check.mjs"
+  },
+  "dependencies": {
+    "@electric-sql/pglite": "0.6.3"
+  }
+}

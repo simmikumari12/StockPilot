@@ -51,6 +51,10 @@ const EMPTY: DemoData = {
 
 export const STORE_STORAGE_KEY = 'stockpilot-demo-v1'
 
+export type WorkspaceMembership = { organizationId: string; organizationName: string; role: string }
+export type AuthIdentity = { userId: string; email: string; fullName: string; avatarUrl: string | null; organizationId: string | null; role: string | null; memberships: WorkspaceMembership[] }
+export type AuthStatus = 'checking' | 'unauthenticated' | 'authenticated_no_organization' | 'loading_workspace' | 'ready' | 'error'
+
 function hasUsableDemoData(state: Partial<DemoData>) {
   return (
     Number.isFinite(state.anchor) &&
@@ -83,11 +87,15 @@ interface AppState extends DemoData {
   settings: Settings
   ready: boolean
   bootError: string | null
+  authIdentity: AuthIdentity | null
+  authStatus: AuthStatus
   notificationsSeenAt: string
   init: () => void
   retryInit: () => void
   setBootError: (message: string | null) => void
-  hydrateCloud: (data: Partial<DemoData>, settings: Settings) => void
+  setAuthStatus: (status: AuthStatus) => void
+  hydrateCloud: (data: Partial<DemoData>, settings: Settings, identity?: AuthIdentity | null) => void
+  clearWorkspace: () => void
   resetDemo: () => void
   log: (e: Omit<ActivityEvent, 'id' | 'timestamp'>) => void
   markNotificationsSeen: () => void
@@ -120,6 +128,8 @@ export const useAppStore = create<AppState>()(
       settings: DEFAULT_SETTINGS,
       ready: false,
       bootError: null,
+      authIdentity: null,
+      authStatus: 'checking',
       notificationsSeenAt: new Date(0).toISOString(),
 
       init: () => {
@@ -133,10 +143,11 @@ export const useAppStore = create<AppState>()(
             notificationsSeenAt: current.notificationsSeenAt || new Date(anchor - 6 * 3_600_000).toISOString(),
           })
         }
-        set({ ready: true, bootError: null })
+        set({ ready: true, authStatus: 'ready', bootError: null })
       },
 
       retryInit: () => {
+        if(isCloudMode()){window.location.reload();return}
         set({ ready: false, bootError: null })
         try {
           get().init()
@@ -146,12 +157,15 @@ export const useAppStore = create<AppState>()(
       },
 
       setBootError: (message) => set({ bootError: message, ready: message ? false : get().ready }),
+      setAuthStatus: (authStatus) => set({ authStatus }),
 
-      hydrateCloud: (data, settings) => set({ ...data, settings, ready: true, bootError: null }),
+      hydrateCloud: (data, settings, identity = get().authIdentity) => set({ ...data, settings, authIdentity: identity, authStatus: identity?.organizationId ? 'ready' : 'authenticated_no_organization', ready: true, bootError: null }),
+
+      clearWorkspace: () => set({ ...EMPTY, settings: DEFAULT_SETTINGS, authIdentity: null, authStatus: 'unauthenticated', ready: false, bootError: null, notificationsSeenAt: new Date(0).toISOString() }),
 
       resetDemo: () => {
         const anchor = Math.floor(Date.now() / 3_600_000) * 3_600_000
-        set({ ...generateSeed(anchor), settings: DEFAULT_SETTINGS, notificationsSeenAt: new Date(anchor - 6 * 3_600_000).toISOString(), ready: true, bootError: null })
+        set({ ...generateSeed(anchor), settings: DEFAULT_SETTINGS, notificationsSeenAt: new Date(anchor - 6 * 3_600_000).toISOString(), ready: true, authStatus: 'ready', bootError: null })
       },
 
       log: (e) => set((s) => ({ activity: [{ ...e, id: uid('act'), timestamp: now() }, ...s.activity].slice(0, 400) })),
@@ -216,8 +230,9 @@ export const useAppStore = create<AppState>()(
           const sid = products.find((p) => p.id === l.productId)?.supplierId
           if (sid) supplierCounts.set(sid, (supplierCounts.get(sid) ?? 0) + 1)
         })
-        const supplierId = [...supplierCounts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? suppliers[0].id
-        const supplier = suppliers.find((s) => s.id === supplierId)!
+        if (!lines.length) return ''
+        const supplierId = [...supplierCounts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? suppliers[0]?.id ?? ''
+        const supplier = suppliers.find((s) => s.id === supplierId) ?? { id: '', name: 'Unassigned supplier', leadTimeDays: 0, onTimeRate: 0, rating: 0, contactName: '', email: '', phone: '', categories: [], website: '' }
         const maxNum = Math.max(2051, ...requests.map((r) => Number(r.id.split('-')[1]) || 0))
         const id = `RR-${maxNum + 1}`
         const p = priority ?? 'normal'
@@ -423,7 +438,7 @@ export const useAppStore = create<AppState>()(
     {
       name: STORE_STORAGE_KEY,
       skipHydration: true,
-      partialize: ({ ready: _ready, bootError: _bootError, ...rest }) => {
+      partialize: ({ ready: _ready, bootError: _bootError, authIdentity: _authIdentity, authStatus: _authStatus, ...rest }) => {
         if (isCloudMode()) return { settings: rest.settings, notificationsSeenAt: rest.notificationsSeenAt }
         const { products: _p, suppliers: _s, ...persisted } = rest
         return persisted

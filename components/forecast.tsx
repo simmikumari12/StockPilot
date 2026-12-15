@@ -1,6 +1,8 @@
 'use client'
 import { useAppStore } from '@/store/app-store'
 import { useState } from 'react'
+import { useEffect } from 'react'
+import Link from 'next/link'
 import { demandForecast, monthlySpend } from '@/lib/services/analytics'
 import {
   XAxis,
@@ -16,16 +18,20 @@ import {
 import { downloadFile, toCsv } from '@/lib/utils/csv'
 export function Forecast({ analytics }: { analytics: boolean }) {
   const s = useAppStore()
-  const [id, set] = useState(s.properties[0].id),
-    [sku, product] = useState(''),
+  const [id, set] = useState<string>(''),
+    [sku, setProduct] = useState(''),
     [horizon, h] = useState(14),
     [occ, o] = useState(78),
     [increase, inc] = useState(0),
     [lead, l] = useState(4),
     [buffer, b] = useState(3)
-  const rows = s.inventory.filter((i) => i.propertyId === id),
-    item = rows.find((i) => i.productId === sku) || rows[0]
-  const name = (id: string) => s.products.find((v) => v.id === id)!
+  useEffect(() => {
+    if (!s.properties.some((property) => property.id === id)) set(s.properties[0]?.id ?? '')
+  }, [s.properties, id])
+  const property = s.properties.find((value) => value.id === id)
+  const rows = property ? s.inventory.filter((i) => i.propertyId === property.id && s.products.some((p) => p.id === i.productId)) : []
+  const item = rows.find((i) => i.productId === sku) || rows[0]
+  const product = item ? s.products.find((value) => value.id === item.productId) : undefined
   const months = monthlySpend(s.anchor, s.inventory, s.products)
   if (analytics)
     return (
@@ -55,6 +61,14 @@ export function Forecast({ analytics }: { analytics: boolean }) {
           ))}
       </section>
     )
+  if (!s.properties.length)
+    return (
+      <section className="panel flex flex-col items-center gap-3 py-14 text-center">
+        <h2 className="text-lg font-semibold">No properties to forecast</h2>
+        <p className="max-w-md text-sm text-muted-foreground">Add a property and its inventory before building a demand forecast.</p>
+        <Link className="action" href="/properties">Add property</Link>
+      </section>
+    )
   const picker = (
     <select aria-label="Property" className="field" value={id} onChange={(e) => set(e.target.value)}>
       {s.properties.map((p) => (
@@ -64,7 +78,17 @@ export function Forecast({ analytics }: { analytics: boolean }) {
       ))}
     </select>
   )
-  if (!item) return <>{picker}No inventory yet.</>
+  if (!item || !product)
+    return (
+      <section className="space-y-4">
+        {picker}
+        <div className="panel flex flex-col items-center gap-3 py-12 text-center">
+          <h2 className="text-lg font-semibold">No inventory for this property</h2>
+          <p className="max-w-md text-sm text-muted-foreground">Add products and counts to this property to unlock demand forecasting.</p>
+          <Link className="action" href={property ? `/properties/${property.id}` : '/properties'}>Manage inventory</Link>
+        </div>
+      </section>
+    )
   const data = demandForecast({
     anchor: s.anchor,
     base: item.dailyUsage,
@@ -92,11 +116,11 @@ export function Forecast({ analytics }: { analytics: boolean }) {
           className="field"
           aria-label="Product"
           value={item.productId}
-          onChange={(e) => product(e.target.value)}
+          onChange={(e) => setProduct(e.target.value)}
         >
           {rows.map((i) => (
             <option key={i.id} value={i.productId}>
-              {name(i.productId).name}
+              {s.products.find((value) => value.id === i.productId)?.name ?? 'Unknown product'}
             </option>
           ))}
         </select>
@@ -113,7 +137,7 @@ export function Forecast({ analytics }: { analytics: boolean }) {
           ['Forecast demand', Math.ceil(sum)],
           ['Stockout', empty],
           ['Suggested order', order],
-          ['Order cost', '$' + (order * name(item.productId).unitCost).toFixed(2)],
+          ['Order cost', '$' + (order * product.unitCost).toFixed(2)],
         ].map(([key, v]) => (
           <div key={key} className="panel">
             <p className="caption">{key}</p>

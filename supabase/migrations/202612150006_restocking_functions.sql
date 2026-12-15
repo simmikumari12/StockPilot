@@ -2,9 +2,11 @@ create or replace function public.deliver_purchase_order(p_purchase_order_id uui
 returns jsonb language plpgsql security definer set search_path = public as $$
 declare v_po public.purchase_orders; v_item record; v_inv public.inventory;
 begin
+  if p_idempotency_key is null or length(trim(p_idempotency_key)) < 12 then raise exception 'idempotency key required'; end if;
   select * into v_po from public.purchase_orders where id = p_purchase_order_id for update;
   if v_po.id is null or not public.is_org_member(v_po.organization_id, array['owner','admin','operations_manager']::public.member_role[]) then raise exception 'not authorized'; end if;
   if v_po.status = 'delivered' then return jsonb_build_object('duplicate',true); end if;
+  if exists (select 1 from public.inventory_transactions where purchase_order_id = v_po.id and idempotency_key = p_idempotency_key) then return jsonb_build_object('duplicate',true); end if;
   update public.purchase_orders set status='delivered', delivered_at=now() where id=v_po.id;
   update public.restock_requests set status='delivered', delivered_at=now(), inventory_applied=true where id=v_po.request_id;
   for v_item in select * from public.purchase_order_items where purchase_order_id = v_po.id loop
