@@ -9,7 +9,7 @@ import { Label } from '@/components/ui/label'
 import { createClient } from '@/lib/supabase/client'
 import { useAppStore } from '@/store/app-store'
 
-export function AccountSecurity() {
+export function AccountSecurity({ setupUserId }: { setupUserId?: string } = {}) {
   const identity = useAppStore((state) => state.authIdentity)
   const [methods, setMethods] = useState<string[]>([])
   const [loadingMethods, setLoadingMethods] = useState(true)
@@ -64,9 +64,10 @@ export function AccountSecurity() {
       const supabase = createClient()
       const { data: userResult, error: userError } = await supabase.auth.getUser()
       if (userError || !userResult.user) throw new Error('Your session has expired. Please sign in again.')
-      if (userResult.user.id !== identity?.userId) throw new Error('Session changed')
+      if (userResult.user.id !== (setupUserId ?? identity?.userId)) throw new Error('Session changed')
       const { error: updateError } = await supabase.auth.updateUser({
         password,
+        data: { stockpilot_password_set: true },
         ...(verify ? { nonce: nonce.trim() } : {}),
       })
       if (updateError?.code === 'reauthentication_needed' && !verify) {
@@ -77,6 +78,10 @@ export function AccountSecurity() {
         return
       }
       if (updateError) throw updateError
+      if (setupUserId) {
+        window.location.replace('/')
+        return
+      }
       request(false)
       setNonce('')
       setPassword('')
@@ -93,47 +98,61 @@ export function AccountSecurity() {
     }
   }
 
-  if (!identity) return null
+  if (!identity && !setupUserId) return null
   return (
     <section className="panel">
-      <div>
-        <strong>Account security</strong>
-        <p className="caption">
-          Manage how you sign in to StockPilot. Authentication methods remain attached to this Supabase
-          account.
-        </p>
-      </div>
-      <div className="mt-5 rounded-lg border bg-muted/30 p-4">
-        <p className="text-sm font-medium">Connected methods</p>
-        {loadingMethods ? (
-          <p className="mt-2 text-sm text-muted-foreground">Checking connected methods…</p>
-        ) : (
-          <div className="mt-3 flex flex-wrap gap-2">
-            {methods.length ? (
-              methods.map((method) => (
-                <span
-                  key={method}
-                  className="rounded-full bg-card px-3 py-1.5 text-xs font-medium capitalize shadow-soft"
-                >
-                  {method === 'google' ? 'Google OAuth' : method}
-                </span>
-              ))
-            ) : (
-              <span className="text-sm text-muted-foreground">No external provider is connected.</span>
-            )}
-            <span className="rounded-full bg-card px-3 py-1.5 text-xs font-medium shadow-soft">
-              Password · manage below
-            </span>
+      {setupUserId ? (
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight">Create your StockPilot password</h1>
+          <p className="mt-2 text-sm text-muted-foreground">
+            You signed in with Google. Choose a separate password for this account. You can still use Google
+            next time.
+          </p>
+        </div>
+      ) : (
+        <>
+          <div>
+            <strong>Account security</strong>
+            <p className="caption">
+              Manage how you sign in to StockPilot. Authentication methods remain attached to this Supabase
+              account.
+            </p>
           </div>
-        )}
-        <p className="mt-3 text-xs text-muted-foreground">
-          Password availability is managed by Supabase and is not inferred from the provider list.
-        </p>
-      </div>
+          <div className="mt-5 rounded-lg border bg-muted/30 p-4">
+            <p className="text-sm font-medium">Connected methods</p>
+            {loadingMethods ? (
+              <p className="mt-2 text-sm text-muted-foreground">Checking connected methods…</p>
+            ) : (
+              <div className="mt-3 flex flex-wrap gap-2">
+                {methods.length ? (
+                  methods.map((method) => (
+                    <span
+                      key={method}
+                      className="rounded-full bg-card px-3 py-1.5 text-xs font-medium capitalize shadow-soft"
+                    >
+                      {method === 'google' ? 'Google OAuth' : method}
+                    </span>
+                  ))
+                ) : (
+                  <span className="text-sm text-muted-foreground">No external provider is connected.</span>
+                )}
+                <span className="rounded-full bg-card px-3 py-1.5 text-xs font-medium shadow-soft">
+                  Password · manage below
+                </span>
+              </div>
+            )}
+            <p className="mt-3 text-xs text-muted-foreground">
+              Password availability is managed by Supabase and is not inferred from the provider list.
+            </p>
+          </div>
+        </>
+      )}
       <form className="mt-5 max-w-lg space-y-4" onSubmit={submit}>
-        <p className="caption">
-          If you joined with Google, set a separate StockPilot password here to sign in with email.
-        </p>
+        {!setupUserId && (
+          <p className="caption">
+            If you joined with Google, set a separate StockPilot password here to sign in with email.
+          </p>
+        )}
         {verify && (
           <label>
             Verification code
@@ -193,11 +212,12 @@ export function AccountSecurity() {
           </p>
         )}
         <Button type="submit" disabled={pending}>
-          {pending && <Loader2 className="size-4 animate-spin" />}Save password
+          {pending && <Loader2 className="size-4 animate-spin" />}
+          {setupUserId ? 'Save and continue' : 'Save password'}
         </Button>
       </form>
       <div className="controls mt-5">
-        {(['local', 'global'] as const).map((scope) => (
+        {(setupUserId ? (['local'] as const) : (['local', 'global'] as const)).map((scope) => (
           <Button
             key={scope}
             type="button"

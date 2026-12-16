@@ -21,15 +21,21 @@ class Stub(BaseHTTPRequestHandler):
         self.send_header('Location','http://127.0.0.1:3090/auth/callback?code=fixture')
         self.end_headers()
         return
-    self.rfile.read(int(self.headers.get('Content-Length',0)))
+    body=json.loads(self.rfile.read(int(self.headers.get('Content-Length',0))) or '{}')
+    if path=='user' and self.command=='PUT':
+        user['user_metadata'].update(body.get('data',{}))
+    if path=='otp' and self.command=='POST': assert body.get('create_user') is False
     data={'token':session,'verify':session,'user':user,'organization_members':[dict(organization_id=uid,role='owner',status='active')],'organizations':[dict(id=uid,name='Example Rentals')],'profiles':[],'organization_settings':[]}.get(path,[] if 'rest/v1' in self.path else {})
     if path=='organization_members' and not member:data=[]
     if path=='create_organization_with_owner':
         member=True
         data=uid
     if path=='signup':data=user
+    if path=='token' and 'pkce' in self.path:data=dict(session,provider_token='mock-google')
     if 'object+json' in self.headers.get('Accept','') and isinstance(data,list):data=data[0] if data else {}
-    self.send_response(200)
+    invalid = path=='verify' and self.command=='POST' and body.get('token')!='123456'
+    if invalid:data={'code':'otp_expired','message':'Invalid code'}
+    self.send_response(403 if invalid else 200)
     self.send_header('Access-Control-Allow-Origin','http://127.0.0.1:3090')
     self.send_header('Access-Control-Allow-Methods','GET, POST, PUT, OPTIONS')
     self.send_header('Access-Control-Allow-Headers',self.headers.get('Access-Control-Request-Headers','*'))
@@ -91,6 +97,7 @@ with sync_playwright() as pw:
  expect(p.get_by_text('If an account exists',exact=False)).to_be_visible()
  go('/login')
  p.fill('#email',user['email'])
+ click('Password')
  p.fill('#password','ExamplePass1')
  click('Sign in')
  expect(p).to_have_url(base+'/')
@@ -108,7 +115,11 @@ with sync_playwright() as pw:
  member=False
  p.fill('#email',user['email'])
  click('Email me a sign-in code')
- p.get_by_label('Email code').fill('123456')
+ p.locator('input[autocomplete=one-time-code]').fill('999999')
+ click('Verify code')
+ expect(p.get_by_text('Code invalid or expired.',exact=False)).to_be_visible()
+ expect(p).to_have_url(base+'/login')
+ p.locator('input[autocomplete=one-time-code]').fill('123456')
  click('Verify code')
  expect(p).to_have_url(base+'/onboarding')
  p.fill('#profile-name','Demo User')
@@ -121,6 +132,21 @@ with sync_playwright() as pw:
  p.fill('#confirm-password','ExamplePass4')
  click('Update password')
  expect(p).to_have_url(base+'/login?message=password_updated')
+ # A separate first-time Google profile, followed by a repeat visit.
+ user['user_metadata'].clear()
+ click('Continue with Google')
+ expect(p).to_have_url(base+'/auth/setup')
+ p.fill('#account-password','ExamplePass5')
+ p.fill('#account-password-confirm','ExamplePass6')
+ click('Save and continue')
+ expect(p.get_by_role('alert').first).to_contain_text('match')
+ p.fill('#account-password-confirm','ExamplePass5')
+ click('Save and continue')
+ expect(p).to_have_url(base+'/')
+ assert user['user_metadata'].get('stockpilot_password_set')
+ go('/settings')
+ click('Sign out')
+ expect(p).to_have_url(base+'/login')
  click('Continue with Google')
  expect(p).to_have_url(base+'/')
  p.wait_for_timeout(1000)

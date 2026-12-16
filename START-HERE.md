@@ -18,7 +18,7 @@ Keep the Google Cloud redirect URI set to the provider callback supplied by Supa
 
 Use Continue with Google, then Settings → Account security → Save password. Choose a dedicated StockPilot password. If prompted, enter the verification code and save again. Sign out and try email/password with the same email. Check that the same organization opens. A Google login by itself does not create a StockPilot password.
 
-The login code option is opt-in. For existing users, edit the Supabase Magic Link email template to include {{ .Token }} and set NEXT_PUBLIC_ENABLE_EMAIL_OTP=true in .env.local. Restart the development server. This changes the email for all magic-link users of this project. Leave the option off if you want to keep the current template. Confirmation emails for new users can continue to use the confirmation link.
+Email code is the default login choice. In Supabase Auth email templates, include {{ .Token }} in both Magic Link and Confirm signup. Preserve existing confirmation links as a fallback. For recipients outside your Supabase team configure custom SMTP. Use NEXT_PUBLIC_ENABLE_EMAIL_OTP=false to hide the login code option. Google-only users set their own StockPilot password after the OAuth callback. The metadata flag only controls this prompt and is never used for authorization.
 
 ## Database
 
