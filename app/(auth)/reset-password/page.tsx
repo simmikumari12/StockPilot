@@ -51,7 +51,10 @@ export default function ResetPasswordPage() {
     }
     setPending(true)
     try {
-      const { error: authError } = await createClient().auth.updateUser({ password })
+      const { error: authError } = await createClient().auth.updateUser({
+        password,
+        data: { stockpilot_password_set: true },
+      })
       if (authError) throw authError
       const result = await createClient().auth.signOut({ scope: 'local' })
       if (result.error) {

@@ -1,6 +1,7 @@
 'use client'
 
 import { EmailCode } from './email-code'
+const codesEnabled = process.env.NEXT_PUBLIC_ENABLE_EMAIL_OTP !== 'false' && isSupabaseConfigured()
 const googleEnabled = process.env.NEXT_PUBLIC_ENABLE_GOOGLE_AUTH === 'true' && isSupabaseConfigured()
 import Link from 'next/link'
 import { useEffect, useState } from 'react'
@@ -46,6 +47,7 @@ export function LoginForm() {
   const [show, setShow] = useState(false)
   const [pending, setPending] = useState(false)
   const [error, setError] = useState('')
+  const [useCode, chooseCode] = useState(codesEnabled)
   const [message, setMessage] = useState('')
   useEffect(() => {
     const params = new URLSearchParams(window.location.search)
@@ -96,11 +98,33 @@ export function LoginForm() {
         <h1 className="text-2xl font-semibold tracking-tight">Welcome back</h1>
         <p className="mt-1 text-sm text-muted-foreground">Sign in to your StockPilot workspace.</p>
       </div>
-      <form onSubmit={submit} className="space-y-4">
+      {codesEnabled && (
+        <div className="mb-5 flex gap-1 rounded-lg bg-muted p-1">
+          {['Email code', 'Password'].map((item, index) => (
+            <button
+              key={item}
+              type="button"
+              className="flex-1 rounded-md py-2 text-sm font-medium aria-pressed:bg-card aria-pressed:shadow-sm"
+              aria-pressed={useCode === (index === 0)}
+              disabled={pending}
+              onClick={() => {
+                chooseCode(index === 0)
+                setError('')
+                setPassword('')
+                setShow(false)
+              }}
+            >
+              {item}
+            </button>
+          ))}
+        </div>
+      )}
+      <div className="space-y-4">
         <div className="space-y-2">
           <Label htmlFor="email">Email</Label>
           <Input
             id="email"
+            form={useCode ? 'request-code' : 'password-login'}
             type="email"
             autoComplete="email"
             required
@@ -108,39 +132,44 @@ export function LoginForm() {
             onChange={(event) => setEmail(event.target.value)}
           />
         </div>
-        <div className="space-y-2">
-          <div className="flex items-center justify-between">
-            <Label htmlFor="password">Password</Label>
-            <Link className="text-xs text-primary hover:underline" href="/forgot-password">
-              Forgot password?
-            </Link>
-          </div>
-          <div className="relative">
-            <Input
-              id="password"
-              type={show ? 'text' : 'password'}
-              autoComplete="current-password"
-              required
-              value={password}
-              onChange={(event) => setPassword(event.target.value)}
-              className="pr-10"
-            />
-            <button
-              type="button"
-              aria-label={show ? 'Hide password' : 'Show password'}
-              onClick={() => setShow((value) => !value)}
-              className="absolute inset-y-0 right-2 text-muted-foreground"
-            >
-              {show ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
-            </button>
-          </div>
-        </div>
         <AuthMessage message={message} error={error} />
-        <Button type="submit" className="w-full" disabled={pending || !isSupabaseConfigured()}>
-          {pending && <Loader2 className="size-4 animate-spin" />}Sign in
-        </Button>
-      </form>
-      {isSupabaseConfigured() && <EmailCode email={email.trim()} />}
+        {useCode ? (
+          <EmailCode email={email.trim()} />
+        ) : (
+          <form id="password-login" onSubmit={submit} className="space-y-4">
+            <div className="space-y-2">
+              <div className="flex items-center justify-between">
+                <Label htmlFor="password">Password</Label>
+                <Link className="text-xs text-primary hover:underline" href="/forgot-password">
+                  Forgot password?
+                </Link>
+              </div>
+              <div className="relative">
+                <Input
+                  id="password"
+                  type={show ? 'text' : 'password'}
+                  autoComplete="current-password"
+                  required
+                  value={password}
+                  onChange={(event) => setPassword(event.target.value)}
+                  className="pr-10"
+                />
+                <button
+                  type="button"
+                  aria-label={show ? 'Hide password' : 'Show password'}
+                  onClick={() => setShow((value) => !value)}
+                  className="absolute inset-y-0 right-2 text-muted-foreground"
+                >
+                  {show ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
+                </button>
+              </div>
+            </div>
+            <Button type="submit" className="w-full" disabled={pending || !isSupabaseConfigured()}>
+              {pending && <Loader2 className="size-4 animate-spin" />}Sign in
+            </Button>
+          </form>
+        )}
+      </div>
       {googleEnabled && (
         <>
           <div className="my-5 flex items-center gap-3 text-xs text-muted-foreground">
@@ -206,12 +235,20 @@ export function SignupForm() {
         password,
         options: {
           emailRedirectTo: window.location.origin + '/auth/callback',
-          data: { display_name: trimmedName },
+          data: { display_name: trimmedName, stockpilot_password_set: true },
         },
       })
       if (authError) throw authError
       if (data.session) window.location.assign('/')
-      else setMessage('Check your email to verify your account, then return to sign in.')
+      else {
+        setEmail(trimmedEmail)
+        setPassword('')
+        setConfirm('')
+        setShow(false)
+        setMessage(
+          'Check your email to verify a new account. If you already joined, sign in with Google or request a sign-in code instead.',
+        )
+      }
     } catch (caught) {
       setError(authErrorMessage(caught as { code?: string; message?: string }, 'signup'))
     } finally {
@@ -236,6 +273,19 @@ export function SignupForm() {
       setPending(false)
     }
   }
+  if (message)
+    return (
+      <Card className="space-y-4 p-6 sm:p-8">
+        <h1 className="text-2xl font-semibold">Check your inbox</h1>
+        <p role="status" className="text-sm text-muted-foreground">
+          {message}
+        </p>
+        <EmailCode email={email} signup />
+        <Link className="block text-center text-sm text-primary" href="/login">
+          Return to sign in
+        </Link>
+      </Card>
+    )
   return (
     <Card className="p-6 sm:p-8">
       <div className="mb-6">

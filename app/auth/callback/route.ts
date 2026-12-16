@@ -1,3 +1,4 @@
+import { needsPasswordSetup } from '@/lib/auth/setup'
 import { NextResponse } from 'next/server'
 import { createServerSupabaseClient } from '@/lib/supabase/server'
 
@@ -15,7 +16,7 @@ export async function GET(request: Request) {
   if (!code) return redirectLocal(failure.pathname + failure.search)
   try {
     const supabase = await createServerSupabaseClient()
-    const { error } = await supabase.auth.exchangeCodeForSession(code)
+    const { data: exchange, error } = await supabase.auth.exchangeCodeForSession(code)
     if (error) return redirectLocal(failure.pathname + failure.search)
     const {
       data: { user },
@@ -23,6 +24,7 @@ export async function GET(request: Request) {
     } = await supabase.auth.getUser()
     if (userError || !user) return redirectLocal(failure.pathname + failure.search)
     if (destination === '/reset-password') return redirectLocal(destination)
+    if (exchange.session?.provider_token && needsPasswordSetup(user)) return redirectLocal('/auth/setup')
     const { data: memberships, error: membershipError } = await supabase
       .from('organization_members')
       .select('organization_id')
@@ -43,5 +45,5 @@ export async function GET(request: Request) {
 
 // Keep the browser on its original cookie host even when Next normalizes loopback URLs.
 function redirectLocal(path: string) {
-  return new NextResponse(null, {status: 303, headers: {Location: path, 'Cache-Control':'no-store'}})
+  return new NextResponse(null, { status: 303, headers: { Location: path, 'Cache-Control': 'no-store' } })
 }
